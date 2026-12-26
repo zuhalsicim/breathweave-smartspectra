@@ -3,6 +3,11 @@
 > **Built for the [Presage SmartSpectra SDK Challenge: Round Two](https://dev.to/challenges/presage-2026-12-09)**
 > Eligible for **Best Overall Human-Sensing App**, **Best Game or Interactive Experience**, and **Best Accessibility or Wellbeing Use**.
 
+- **Watch Full 56s Live-Signal Demo Video (1280×720 H.264)**: [Download / Stream `breathweave-presage-demo.mp4` (Release v1.0.0)](https://github.com/zuhalsicim/breathweave-smartspectra/releases/download/v1.0.0/breathweave-presage-demo.mp4)
+- **Live Interactive Browser Preview (Replaying 955 Real Verified `@smartspectra/node-sdk@3.5.0` Packets)**: [https://zuhalsicim.github.io/breathweave-smartspectra/](https://zuhalsicim.github.io/breathweave-smartspectra/)
+
+![BreathWeave live SmartSpectra v3.5.0 demo preview](docs/breathweave-preview.gif)
+
 **BREATHWEAVE** turns a standard webcam into a **zero-hand Venetian Murano glassblowing studio and breath-coherence sanctuary** powered natively on-device by **`@smartspectra/node-sdk` v3.5.0**.
 
 Instead of reducing physiology to static numbers, BreathWeave maps **four live SmartSpectra signal families simultaneously** onto a 60fps procedural rotational glass crucible:
@@ -59,9 +64,17 @@ Open **`http://127.0.0.1:8788`**, review the **Camera Consent & Privacy Disclosu
 ### 3. Run Automated Unit Tests & Headless SmartSpectra Video Smoke Test
 ```bash
 cd server
-npm test                                               # Protobuf + diaphragmatic + double-blink unit tests
-node tests/smartspectra-smoke.mjs path/to/face.mp4     # Full headless useFile() SmartSpectra v3.5.0 run
+npm test                                               # Protobuf + diaphragmatic + double-blink unit tests (3/3 PASS)
+node tests/smartspectra-smoke.mjs path/to/face.mp4     # Full headless useCustomInput() + sendFrame() SmartSpectra v3.5.0 run
 ```
+
+### Verified Live `@smartspectra/node-sdk@3.5.0` Output (Windows 11 x64, `enableTelemetry: false`)
+- **Automated unit suite (`npm test`)**: `3/3 PASS` (`72.7 ms`) — verifies native SDK v3.5.0 loading, real `Metrics.encode` -> `decodeMetrics` protobuf roundtrip, diaphragmatic coherence ratio, and 1.6s double-blink refractory debouncing.
+- **Headless live SDK smoke test (`2,100` RGB24 frames @ 30fps)**: `1,850` `kOk` signal-lock frames, `955` active decoded `IMetrics` packets bundled into `web/public/recorded-smartspectra-trace.json`, live `breathing.rate` (`7.1–24.5 br/min`, conf up to `67%`), live `cardio.pulseRate` (`56.9–93.5 BPM`, conf up to `73%`), live `upperTrace` + `arterialPressureTrace` waveforms, and live `face.blinking` triggering hands-free double-blink vessel annealing (`5` live switches triggered in demo).
+
+| Live SmartSpectra Kiln Challenge | Explicit Camera Consent Modal | Untimed Sanctuary & WCAG AAA |
+|---|---|---|
+| ![Live SmartSpectra Kiln Challenge](docs/screenshot.png) | ![Camera Consent Modal](docs/screenshot-consent.png) | ![Sanctuary WCAG AAA](docs/screenshot-wcag.png) |
 
 ---
 

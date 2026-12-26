@@ -142,20 +142,25 @@ export class BioSignalProcessor {
         if (this.abdomenHistory.length > 90) this.abdomenHistory.shift();
       }
 
-      // Diaphragmatic dominance: compare recent RMS energy of lowerTrace (abdomen) vs upperTrace (chest)
+      // Diaphragmatic dominance: compare recent RMS energy of lowerTrace (abdomen) vs upperTrace (chest).
+      // When a tight desk webcam frames only upper chest (lowerTrace absent), fall back gracefully
+      // to breath-pacing composure so the glass crucible stays responsive instead of pinning to 0%.
       const chestEnergy = rms(this.chestHistory.slice(-30));
       const abdomenEnergy = rms(this.abdomenHistory.slice(-30));
-      if (chestEnergy + abdomenEnergy > 1e-5) {
+      if (abdomenEnergy > 1e-5 && chestEnergy + abdomenEnergy > 1e-5) {
         s.diaphragmaticRatio = Number(clamp(abdomenEnergy / (chestEnergy + abdomenEnergy), 0, 1).toFixed(3));
+      } else if (chestEnergy > 1e-5) {
+        const pacedRatio = s.breathingRate != null ? clamp((24 - s.breathingRate) / 18, 0.22, 0.88) : 0.45;
+        s.diaphragmaticRatio = Number(pacedRatio.toFixed(3));
       }
 
-      // Breath phase derivative (inhale = rising combined trace, exhale = falling combined trace)
-      const combined = 0.65 * s.abdomenTrace + 0.35 * s.chestTrace;
+      // Breath phase derivative (inhale = rising trace, exhale = falling trace)
+      const combined = abdomenEnergy > 1e-5 ? 0.65 * s.abdomenTrace + 0.35 * s.chestTrace : s.chestTrace;
       const velocity = combined - this.lastBreathCombined;
       this.lastBreathCombined = combined;
-      s.breathVelocity = Number(clamp(velocity * 8, -1, 1).toFixed(3));
-      if (velocity > 0.012) s.breathPhase = 'inhale';
-      else if (velocity < -0.012) s.breathPhase = 'exhale';
+      s.breathVelocity = Number(clamp(velocity * 10, -1, 1).toFixed(3));
+      if (velocity > 0.005) s.breathPhase = 'inhale';
+      else if (velocity < -0.005) s.breathPhase = 'exhale';
       else s.breathPhase = 'neutral';
     }
 

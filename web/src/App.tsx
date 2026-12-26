@@ -301,7 +301,7 @@ export default function App() {
         setInputMode('replay');
       });
 
-    fetch('/recorded-smartspectra-trace.json')
+    fetch('./recorded-smartspectra-trace.json')
       .then((r) => (r.ok ? r.json() : null))
       .then((payload) => {
         if (payload && Array.isArray(payload.samples) && payload.samples.length > 10) {

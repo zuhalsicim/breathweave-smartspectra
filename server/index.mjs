@@ -14,6 +14,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spawn } from 'node:child_process';
 import { WebSocketServer } from 'ws';
 import {
   SmartSpectraSDK,
@@ -30,6 +31,13 @@ import { BioSignalProcessor, VALIDATION_LABELS } from './signalEngine.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '../web/dist');
+const ENV_PATH = path.join(__dirname, '.env');
+if (fs.existsSync(ENV_PATH)) {
+  for (const line of fs.readFileSync(ENV_PATH, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+    if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+  }
+}
 const PORT = Number(process.env.PORT || 8788);
 const HOST = process.env.HOST || '127.0.0.1';
 
@@ -48,6 +56,8 @@ const MIME = {
 };
 
 let activeSdk = null;
+let activeFfmpeg = null;
+let activeFileTimer = null;
 let activeSource = 'idle';
 let consentGranted = false;
 let telemetryOptIn = false;
@@ -69,6 +79,14 @@ function broadcast(wss, payload) {
 }
 
 async function stopActiveSdk(wss, wipeBuffers = false) {
+  if (activeFileTimer) {
+    clearInterval(activeFileTimer);
+    activeFileTimer = null;
+  }
+  if (activeFfmpeg) {
+    try { activeFfmpeg.kill('SIGKILL'); } catch {}
+    activeFfmpeg = null;
+  }
   if (activeSdk) {
     const sdkRef = activeSdk;
     activeSdk = null;
@@ -175,6 +193,7 @@ async function startSdkSession(wss, opts = {}) {
   });
 
   const mode = opts.mode || 'camera';
+  let fileFeedPath = null;
   if (mode === 'file') {
     const videoPath = path.resolve(opts.videoPath || '');
     if (!fs.existsSync(videoPath)) {
@@ -182,7 +201,10 @@ async function startSdkSession(wss, opts = {}) {
       throw new Error(`Video file not found: ${videoPath}`);
     }
     activeSource = 'smartspectra-live-file';
-    sdk.useFile(videoPath, { interframeDelayMs: Number(opts.interframeDelayMs ?? 33) });
+    // Use official useCustomInput() + ffmpeg RGB24 decode so local MP4/WebM files
+    // work identically on Windows (including paths with spaces), macOS, and Linux.
+    sdk.useCustomInput();
+    fileFeedPath = videoPath;
   } else if (mode === 'webrtc') {
     activeSource = 'smartspectra-custom-webrtc';
     sdk.useCustomInput();
@@ -194,6 +216,53 @@ async function startSdkSession(wss, opts = {}) {
 
   activeSdk = sdk;
   sdk.start();
+
+  if (fileFeedPath) {
+    const W = 640;
+    const H = 480;
+    const FPS = 30;
+    const FRAME_BYTES = W * H * 3;
+    const intervalMs = Math.max(15, Number(opts.interframeDelayMs ?? 33));
+    const ff = spawn('ffmpeg', [
+      '-loglevel', 'error',
+      '-stream_loop', '-1',
+      '-i', fileFeedPath,
+      '-vf', `fps=${FPS},scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:black`,
+      '-f', 'rawvideo',
+      '-pix_fmt', 'rgb24',
+      'pipe:1',
+    ]);
+    activeFfmpeg = ff;
+    let leftover = Buffer.alloc(0);
+    const frameQueue = [];
+    let frameIdx = 0;
+    const baseTsUs = Date.now() * 1000;
+
+    ff.stdout.on('data', (chunk) => {
+      leftover = Buffer.concat([leftover, chunk]);
+      while (leftover.length >= FRAME_BYTES) {
+        frameQueue.push(leftover.subarray(0, FRAME_BYTES));
+        leftover = leftover.subarray(FRAME_BYTES);
+      }
+      if (frameQueue.length >= 60) {
+        ff.stdout.pause();
+      }
+    });
+
+    activeFileTimer = setInterval(() => {
+      if (!activeSdk || activeSdk !== sdk) return;
+      if (frameQueue.length === 0) return;
+      const rgb = frameQueue.shift();
+      if (frameQueue.length < 30 && ff.stdout && !ff.stdout.destroyed) {
+        ff.stdout.resume();
+      }
+      const tsUs = baseTsUs + Math.round((frameIdx * 1_000_000) / FPS);
+      frameIdx += 1;
+      try {
+        sdk.sendFrame(rgb, W, H, W * 3, PixelFormat.kRGB, tsUs);
+      } catch {}
+    }, intervalMs);
+  }
 
   return {
     started: true,
