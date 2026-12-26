@@ -1,0 +1,15 @@
+{
+  "name": "breathweave-smartspectra-server",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Real-time Presage SmartSpectra v3.5.0 local bridge for BreathWeave",
+  "scripts": {
+    "start": "node index.mjs",
+    "test": "node --test tests/unit.test.mjs",
+    "smoke": "node tests/smartspectra-smoke.mjs"
+  },
+  "dependencies": {
+    "@smartspectra/node-sdk": "3.5.0",
+    "ws": "^8.18.0"
+  }
+}

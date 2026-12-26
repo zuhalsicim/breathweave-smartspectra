@@ -1,0 +1,8 @@
+{
+  "name": "breathweave-smartspectra",
+  "compatibility_date": "2026-12-26",
+  "assets": {
+    "directory": "./web/dist",
+    "not_found_handling": "single-page-application"
+  }
+}

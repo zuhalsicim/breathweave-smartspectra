@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.env
+*.local
+.DS_Store
+recorded-raw-*.mp4
